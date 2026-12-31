@@ -1,5 +1,6 @@
 import PracticeBuilder from "./components/PracticeBuilder";
 import NotesMaker from "./components/NotesMaker";
+import setupLanguageSwitch from "./components/LanguageSwitch";
 import Offcanvas from "bootstrap/js/dist/offcanvas";
 
 import { createTextAnnotator } from "@recogito/text-annotator";
@@ -24,6 +25,8 @@ class DocsManager {
     });
 
     this.handleVideos();
+
+    setupLanguageSwitch();
 
     this.handleScrolling(articleContainer,
       document.getElementById("article-container-toc"));
@@ -283,7 +286,7 @@ class DocsManager {
       this.setActiveHeading(asideEl, window.location.hash);
     }
 
-    const headings = Array.from(articleContainer.querySelectorAll('h1, h2, h3'));
+    const headings = Array.from(articleContainer.querySelectorAll('h1, h2, h3, [data-anchor]'));
 
     const options = {
       rootMargin: '0px 0px -75% 0px',
@@ -363,13 +366,9 @@ class DocsManager {
 
     const cleanHash = `#${hashValue.replace(/^#+/, '')}`;
 
-    const currentActive = asideEl.querySelector('a.active');
-    if (currentActive) {
-      currentActive.classList.remove('active');
-    }
-
     const targetLink = asideEl.querySelector(`a[href="${cleanHash}"]`);
     if (targetLink) {
+      asideEl.querySelector('a.active')?.classList.remove('active');
       targetLink.classList.add('active');
 
       // Scroll asideEl's own scrollbar only. Native scrollIntoView walks every
