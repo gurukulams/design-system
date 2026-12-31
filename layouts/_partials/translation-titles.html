@@ -1,0 +1,37 @@
+{{/*
+  Lists a page's titles for check-translations.html. `numbers` has one entry per
+  title ("" when it has no number); `unnumbered` groups the rest by the number
+  they follow.
+*/}}
+{{- $text := .RawContent -}}
+{{- $text = replaceRE `(?s)<!--.*?-->` "" $text -}}
+{{- $text = replaceRE "(?ms)^[ \t]*```.*?^[ \t]*```[^\n]*$" "" $text -}}
+{{- $text = replaceRE `(?ms)^[ \t]*~~~.*?^[ \t]*~~~[^\n]*$` "" $text -}}
+
+{{- $numbers := slice -}}
+{{- $numbered := slice -}}
+{{- $unnumbered := dict -}}
+{{- $sections := slice -}}
+{{- $section := "start" -}}
+
+{{- range findRESubmatch `(?m)^(?: {0,3}#{1,6}[ \t]+(.+)|[ \t]*\*\*([^*\n]+)\*\*[ \t\r]*)$` $text -}}
+  {{- $heading := index . 1 -}}
+  {{- $bold := index . 2 -}}
+  {{- if or $heading (findRE `\d\.\d` $bold) -}}
+    {{- $title := trim (replaceRE `\s*\{#[^}]*\}\s*$` "" (or $heading $bold)) " \t\r\n" -}}
+    {{- $number := "" -}}
+    {{- with findRE `\d+(\.\d+)*` $title 1 }}{{ $number = index . 0 }}{{ end -}}
+    {{- $numbers = $numbers | append $number -}}
+
+    {{- if $number -}}
+      {{- $numbered = $numbered | append (dict "number" $number "title" $title) -}}
+      {{- $section = $number -}}
+    {{- else -}}
+      {{- $so_far := index $unnumbered $section | default slice -}}
+      {{- $unnumbered = merge $unnumbered (dict $section ($so_far | append $title)) -}}
+      {{- $sections = $sections | append $section -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return dict "numbers" $numbers "numbered" $numbered "unnumbered" $unnumbered "sections" $sections -}}

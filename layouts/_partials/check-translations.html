@@ -1,0 +1,78 @@
+{{/*
+  Fails the build when a translation doesn't have the same titles as English.
+  Titles are headings and numbered bold lines such as "**Exercise 1.5**", matched
+  across languages by their section or exercise number.
+  Turn off with `checkTranslations = false` under [params].
+*/}}
+{{- $base := "en" -}}
+{{- $pages := slice -}}
+{{- $languages := slice -}}
+{{- range site.Sites -}}
+  {{- $languages = $languages | append .Language.Lang -}}
+  {{- range where .Pages "File" "ne" nil -}}
+    {{/* The theme's own pages are not the book's to translate. */}}
+    {{- if not (in (replace .File.Filename "\\" "/") "/themes/") -}}
+      {{- $pages = $pages | append . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- if and (in $languages $base) (ne site.Params.checkTranslations false) -}}
+  {{- range $page := $pages -}}
+    {{- $lang := $page.Language.Lang -}}
+
+    {{/* Every page needs a counterpart: English in all languages, others in English. */}}
+    {{- $wanted := cond (eq $lang $base) (complement (slice $base) $languages) (slice $base) -}}
+    {{- range $other := $wanted -}}
+      {{- $translation := false -}}
+      {{- range where $page.Translations "Language.Lang" $other -}}
+        {{- if .File }}{{ $translation = . }}{{ end -}}
+      {{- end -}}
+
+      {{- if not $translation -}}
+        {{- errorf "Translation missing: %q has no %q page" $page.File.Filename $other -}}
+      {{- else if eq $lang $base -}}
+        {{- $a := partial "translation-titles.html" $page -}}
+        {{- $b := partial "translation-titles.html" $translation -}}
+        {{- if ne (delimit (sort $a.numbers) ",") (delimit (sort $b.numbers) ",") -}}
+          {{- $report := slice (printf "%s: %s has %d titles, %s has %d"
+                $translation.File.Filename $base (len $a.numbers) $other (len $b.numbers)) -}}
+
+          {{- range slice (dict "name" $base "here" $a "there" $b) (dict "name" $other "here" $b "there" $a) -}}
+            {{- $side := . -}}
+            {{- $left := newScratch -}}
+            {{- range .there.numbers }}{{ $left.Add (printf "n%s" .) 1 }}{{ end -}}
+            {{- $only := slice -}}
+            {{- range .here.numbered -}}
+              {{- $key := printf "n%s" .number -}}
+              {{- if gt (default 0 ($left.Get $key)) 0 -}}
+                {{- $left.Add $key -1 -}}
+              {{- else -}}
+                {{- $only = $only | append .title -}}
+              {{- end -}}
+            {{- end -}}
+            {{- with $only -}}
+              {{- $report = $report | append (printf "  only in %s: %s" $side.name (delimit . " | ")) -}}
+            {{- end -}}
+          {{- end -}}
+
+          {{/* Titles without a number can only be counted, section by section. */}}
+          {{- if ne (sub (len $a.numbers) (len $a.numbered)) (sub (len $b.numbers) (len $b.numbered)) -}}
+            {{- range $section := uniq (union $a.sections $b.sections) -}}
+              {{- $here := index $a.unnumbered $section | default slice -}}
+              {{- $there := index $b.unnumbered $section | default slice -}}
+              {{- if ne (len $here) (len $there) -}}
+                {{- $report = $report | append (printf "  titles without a number %s: %s has %d [%s], %s has %d [%s]"
+                      (cond (eq $section "start") "at the start" (printf "after %s" $section))
+                      $base (len $here) (delimit $here " | ")
+                      $other (len $there) (delimit $there " | ")) -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+
+          {{- errorf "Translations don't match: titles are missing, or not formatted as titles\n%s" (delimit $report "\n") -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

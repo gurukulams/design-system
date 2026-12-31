@@ -49,6 +49,8 @@ enableGitInfo = true
 
 
 [params]
+  # The sample content is deliberately not fully translated.
+  checkTranslations = false
   LoginMode = "Google" ## Google, Github
   # questionrepository = "https://github.com/your-org/your-repo"
   [[params.question_repositories]]
